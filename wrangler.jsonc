@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "synth",
   "main": "worker/index.ts",
+  // Cloudflare can create the app with its free address switched off.
+  "workers_dev": true,
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {

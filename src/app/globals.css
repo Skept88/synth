@@ -37,9 +37,9 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(circle, #2c2c2a 1.2px, transparent 1.5px) 0 0 / 18px 18px;
+  background: radial-gradient(circle, #30302d 1.2px, transparent 1.5px) 0 0 / 18px 18px;
   mask-image:
-    radial-gradient(60% 70% at 100% 0, #000, transparent), radial-gradient(60% 60% at 0 100%, #000, transparent);
+    radial-gradient(660px 430px at 100% 0, #000, transparent), radial-gradient(760px 400px at 0 100%, #000, transparent);
 }
 
 button,
@@ -66,6 +66,10 @@ a {
 
 [hidden] {
   display: none !important;
+}
+
+abbr {
+  text-decoration: none;
 }
 
 .accent {
@@ -106,9 +110,8 @@ body:has(.stage:not(:empty)) main {
 }
 
 h1 {
-  margin-top: 40px;
+  margin-top: 37px;
   font: 500 60px/65px var(--serif);
-  letter-spacing: -0.01em;
 }
 
 h1 em {
@@ -133,6 +136,7 @@ h1 em {
 }
 
 .button.strong {
+  padding: 0 20px;
   background: var(--bar);
   font-weight: 600;
 }
@@ -186,14 +190,14 @@ h1 em {
 /* Link box */
 
 .add {
-  margin-top: 22px;
+  margin-top: 28px;
 }
 
 .add-box {
   display: flex;
   align-items: center;
   max-width: 760px;
-  height: 67px;
+  height: 68px;
   padding: 0 12px 0 22px;
   border: 1px solid var(--line-strong);
   border-radius: 20px;
@@ -246,7 +250,7 @@ h1 em {
   padding: 22px;
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: radial-gradient(circle, #20201e 1.1px, transparent 1.5px) 0 0 / 14px 14px var(--card);
+  background: radial-gradient(circle, #262624 1.1px, transparent 1.5px) 0 0 / 14px 14px var(--card);
 }
 
 .card.playing {
@@ -256,8 +260,9 @@ h1 em {
 .card h2 {
   display: -webkit-box;
   overflow: hidden;
-  font: 500 28px/34px var(--serif);
+  font: 500 27px/34px var(--serif);
   overflow-wrap: anywhere;
+  text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
@@ -356,7 +361,7 @@ h1 em {
     transform: scaleY(1);
   }
   to {
-    transform: scaleY(0.35);
+    transform: scaleY(0.5);
   }
 }
 
@@ -430,7 +435,7 @@ h1 em {
 .bar-title {
   grid-area: title;
   overflow: hidden;
-  font: 500 20px/28px var(--serif);
+  font: 500 21px/28px var(--serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -438,8 +443,9 @@ h1 em {
 .bar-time {
   grid-area: time;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 14.5px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .bar input[type="range"] {
@@ -466,10 +472,14 @@ h1 em {
 .bar-controls select {
   height: 36px;
   margin-left: 4px;
-  padding: 0 6px;
+  width: 50px;
+  padding: 0;
   border: 0;
   border-radius: 10px;
+  appearance: none;
   background: var(--raised);
+  text-align: center;
+  text-align-last: center;
   font-size: 14px;
   font-weight: 600;
 }
@@ -595,13 +605,13 @@ dialog::backdrop {
 
 @media (max-width: 680px) {
   h1 {
-    margin-top: 44px;
+    margin-top: 37px;
     font-size: 36px;
     line-height: 38.8px;
   }
 
-  .add-box {
-    padding-left: 22px;
+  .add {
+    margin-top: 29px;
   }
 
   .cards {
@@ -611,6 +621,10 @@ dialog::backdrop {
 
   .card {
     min-height: 213px;
+  }
+
+  .card h2 {
+    line-height: 33px;
   }
 
   .stage {
@@ -627,9 +641,10 @@ dialog::backdrop {
 
   .bar-title {
     display: -webkit-box;
-    font-size: 19px;
+    font-size: 18.4px;
     line-height: 23px;
     white-space: normal;
+    margin-bottom: 4px;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }

@@ -20,7 +20,13 @@ export function PlayerBar(props: { player: Player }) {
       <Slider key={item.id} position={position} length={length} onSeek={(seconds) => player.seek(seconds)} />
       <p className="bar-time">
         {formatTime(position)}
-        {length !== null && ` / ${estimated ? "about " : ""}${formatTime(length)}`}
+        {length !== null && (
+          <>
+            {" / "}
+            {estimated && <abbr title="about">~</abbr>}
+            {formatTime(length)}
+          </>
+        )}
       </p>
       <div className="bar-controls">
         <button type="button" aria-label={`Back ${SKIP_BACK} seconds`} onClick={() => player.skip(-SKIP_BACK)}>

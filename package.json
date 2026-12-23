@@ -2,7 +2,8 @@
   "name": "synth",
   "version": "1.0.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "engines": { "node": ">=22.13" },
   "dependencies": {
     "defuddle": "0.19.13",
     "fast-xml-parser": "5.12.1",

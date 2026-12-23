@@ -42,7 +42,7 @@ const server = createServer((req, res) => {
 });
 server.listen(PORT, () => console.log(`\nSynth is at ${ORIGIN}\n`));
 
-const settings = { OWNER_EMAIL: EMAIL, ACCESS_TEAM_DOMAIN: ORIGIN, ACCESS_AUD: AUDIENCE, ...pick(process.env, "VISITORS_SEE_LINKS") };
+const settings = { OWNER_EMAIL: EMAIL, ACCESS_TEAM_DOMAIN: ORIGIN, ACCESS_AUD: AUDIENCE };
 const vars = Object.entries(settings).flatMap(([name, value]) => ["--var", `${name}:${value}`]);
 const app = spawn("npx", ["wrangler", "dev", "--port", String(APP_PORT), "--ip", "127.0.0.1", "--host", `localhost:${PORT}`, "--local-protocol", "http", ...vars], {
   stdio: "inherit",
@@ -52,7 +52,3 @@ const stop = () => app.kill();
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 app.on("exit", (code) => process.exit(code ?? 0));
-
-function pick(from, ...names) {
-  return Object.fromEntries(names.filter((name) => from[name]).map((name) => [name, from[name]]));
-}

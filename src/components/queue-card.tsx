@@ -32,7 +32,7 @@ export const QueueCard = memo(function QueueCard(props: QueueCardProps) {
       return <ReadyCard {...props} item={item} />;
     case "loading":
       return (
-        <Card title={siteOf(item.link ?? "")} caption="Reading the link…" busy actions={<Arrange {...props} name="this link" />}>
+        <Card title={nameOf(item)} caption={item.fileName ? "Reading the PDF…" : "Reading the link…"} busy actions={<Arrange {...props} name={nameOf(item)} />}>
           <div className="card-foot">
             <Wave moving={false} />
           </div>
@@ -50,9 +50,8 @@ export const QueueCard = memo(function QueueCard(props: QueueCardProps) {
       );
     case "failed": {
       const { code, message } = item.failure;
-      const site = siteOf(item.link ?? "");
       return (
-        <Card title="Can’t read this link" caption={site} actions={<Arrange {...props} name={site} />}>
+        <Card title={item.fileName ? "Can’t read this PDF" : "Can’t read this link"} caption={nameOf(item)} actions={<Arrange {...props} name={nameOf(item)} />}>
           <p className="reason">{message}</p>
           <div className="card-actions">
             <button type="button" className="button" onClick={() => props.onPasteText(item.id)}>
@@ -108,6 +107,8 @@ function ReadyCard({ item, ...props }: QueueCardProps & { item: ReadyItem }) {
     </Card>
   );
 }
+
+const nameOf = ({ fileName, link }: QueueItem) => fileName ?? siteOf(link ?? "");
 
 function lengthOf(known: number | null | undefined, estimate: number | null) {
   if (known) return { seconds: known, estimated: false };

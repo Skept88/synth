@@ -1,4 +1,4 @@
-import type { PublicLink, ReadFailure, ReadResult, SyncRequest, SyncResponse } from "../../shared/types";
+import type { ReadFailure, ReadResult, SyncRequest, SyncResponse } from "../../shared/types";
 
 /** Thrown when the server can't be asked: no sign-in, or no connection. */
 export class ServerProblem extends Error {
@@ -27,12 +27,13 @@ async function ask<T>(path: string, body: unknown): Promise<T> {
   return response.json();
 }
 
-export const readLink = (link: string) => ask<ReadResult | ReadFailure>("/owner/api/read", { link });
-
-export const syncList = (request: SyncRequest) => ask<SyncResponse>("/owner/api/sync", request);
-
-export async function publicLinks(): Promise<PublicLink[]> {
-  const response = await fetch("/api/links");
-  if (!response.ok) throw new ServerProblem("offline");
-  return ((await response.json()) as { links: PublicLink[] }).links;
+/** What the library asks of the server. The demo answers in its place. */
+export interface Server {
+  readLink(link: string): Promise<ReadResult | ReadFailure>;
+  syncList(request: SyncRequest): Promise<SyncResponse>;
 }
+
+export const server: Server = {
+  readLink: (link) => ask("/owner/api/read", { link }),
+  syncList: (request) => ask("/owner/api/sync", request),
+};

@@ -1,7 +1,7 @@
 import { Observable } from "../lib/observable";
 import { isReady, nextReady, type ReadyItem } from "../library/items";
 import type { Library } from "../library/library";
-import { createEngine } from "./create-engine";
+import type { createEngine } from "./create-engine";
 import type { Engine, EngineStatus } from "./engine";
 
 export const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -24,6 +24,7 @@ export class Player extends Observable {
     private readonly library: Library,
     private readonly audio: HTMLAudioElement,
     private readonly stage: HTMLElement,
+    private readonly makeEngine: typeof createEngine,
   ) {
     super();
     this.#connectMediaSession();
@@ -94,7 +95,7 @@ export class Player extends Observable {
     this.#engine = null;
     this.item = item;
     const { seconds, sentence } = this.library.progressOf(item.id);
-    const engine: Engine = createEngine(item.media, {
+    const engine: Engine = this.makeEngine(this.library.playable(item), {
       audio: this.audio,
       stage: this.stage,
       startAt: seconds === undefined ? null : { seconds, sentence },

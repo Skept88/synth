@@ -6,16 +6,10 @@ export { SynthStore } from "./store";
 
 const MAX_LINK_LENGTH = 4096;
 
-/** Pages and files are served as static assets; only /api/* and /owner/* reach this code. */
+/** Pages and files are served as static assets; only /owner/* reaches this code, and only for its owner. */
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname, origin } = new URL(request.url);
-    const store = env.STORE.get(env.STORE.idFromName("owner"));
-
-    if (pathname === "/api/links" && request.method === "GET") {
-      const visible = env.VISITORS_SEE_LINKS === "on";
-      return json({ links: visible ? await store.publicLinks() : [] });
-    }
     if (!pathname.startsWith("/owner/")) return json({ error: "Not found" }, 404);
 
     if (!(await isOwner(request, env))) {
@@ -29,6 +23,7 @@ export default {
     // Stops other websites from sending requests with the owner's sign-in.
     if (request.headers.get("origin") !== origin) return json({ error: "Wrong origin" }, 403);
 
+    const store = env.STORE.get(env.STORE.idFromName("owner"));
     const body = await request.json().catch(() => null);
     if (pathname === "/owner/api/read") {
       const link = (body as { link?: unknown } | null)?.link;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inOrder, nextReady, orderAfterMove, type QueueItem, titleFromText } from "../src/library/items";
+import { inOrder, nextReady, isAudioFile, isPdf, orderAfterMove, type QueueItem, titleFromFileName, titleFromText } from "../src/library/items";
 
 const ready = (id: string, order: number): QueueItem => ({
   id,
@@ -47,4 +47,12 @@ it("titles pasted text from its first line", () => {
   const title = titleFromText("word ".repeat(60));
   expect(title.length).toBeLessThanOrEqual(121);
   expect(title.endsWith("word…")).toBe(true);
+});
+
+it("recognises audio files by type or by name, and titles them", () => {
+  expect(isAudioFile({ name: "a.bin", type: "audio/mpeg" })).toBe(true);
+  expect(isAudioFile({ name: "Talk.M4A", type: "" })).toBe(true);
+  expect(isAudioFile({ name: "paper.pdf", type: "application/pdf" })).toBe(false);
+  expect(isPdf({ name: "Paper.PDF", type: "" })).toBe(true);
+  expect(titleFromFileName("my_first-talk.mp3")).toBe("My first talk");
 });

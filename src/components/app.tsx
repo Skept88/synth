@@ -1,20 +1,22 @@
 "use client";
 
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { createDemoEngine, createDemoLibrary } from "../demo/demo";
 import { Library } from "../library/library";
+import { createEngine } from "../player/create-engine";
 import { Player } from "../player/player";
 import { AddLink } from "./add-link";
-import { Card } from "./card";
 import { EpisodePicker, PasteText } from "./dialogs";
-import { OpenIcon } from "./icons";
+import { GetYourOwn, VisitorLinks } from "./front-page";
 import { PlayerBar } from "./player-bar";
-import { kindOf, QueueCard } from "./queue-card";
+import { QueueCard } from "./queue-card";
 import { useObservable } from "./use-observable";
-import { Wave } from "./wave";
 
 interface Core {
   library: Library;
   player: Player;
+  /** A visitor's demo: nothing is played, saved or sent. */
+  demo: boolean;
 }
 
 export function App() {
@@ -26,10 +28,7 @@ export function App() {
   useEffect(() => {
     if (started.current || !audio.current || !stage.current) return;
     started.current = true;
-    const library = new Library();
-    const player = new Player(library, audio.current, stage.current);
-    setCore({ library, player });
-    void library.load();
+    void start(audio.current, stage.current, setCore);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js");
   }, []);
 
@@ -45,12 +44,31 @@ export function App() {
   );
 }
 
-function Intro({ signIn = false }: { signIn?: boolean }) {
+/** Opens the owner's queue, or the demo for everyone else. */
+async function start(audio: HTMLAudioElement, stage: HTMLElement, open: (core: Core) => void) {
+  const library = new Library();
+  let opened = false;
+  const openQueue = () => {
+    if (opened || !library.loaded || !library.settings.isOwner) return;
+    opened = true;
+    open({ library, player: new Player(library, audio, stage, createEngine), demo: false });
+  };
+  // A known owner's queue opens at once from this device; a new sign-in waits for the server's answer.
+  library.subscribe(openQueue);
+  await library.load();
+  if (opened) return;
+  opened = true;
+  const demo = createDemoLibrary();
+  await demo.load();
+  open({ library: demo, player: new Player(demo, audio, stage, createDemoEngine), demo: true });
+}
+
+function Intro({ children }: { children?: ReactNode }) {
   return (
     <header className="intro">
       <div className="top">
         <p className="logo">Synth</p>
-        {signIn && <a href="/owner/login">Sign in</a>}
+        {children}
       </div>
       <h1>
         Drop any link. <em>Listen to it like&nbsp;a&nbsp;podcast.</em>
@@ -61,7 +79,7 @@ function Intro({ signIn = false }: { signIn?: boolean }) {
 
 type OpenDialog = { type: "episodes"; id: string } | { type: "text"; replaceId: string | null } | null;
 
-function Home({ library, player }: Core) {
+function Home({ library, player, demo }: Core) {
   useObservable(library);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const awaitingFeed = useFeedOpener(library, setDialog);
@@ -79,16 +97,18 @@ function Home({ library, player }: Core) {
   const pasteText = useCallback((replaceId: string | null) => setDialog({ type: "text", replaceId }), []);
   const chooseEpisode = useCallback((id: string) => setDialog({ type: "episodes", id }), []);
 
-  const { items, connection, settings } = library;
-  const signedOut = connection === "signed-out";
+  const { items, connection } = library;
   const choosing = dialog?.type === "episodes" ? library.get(dialog.id) : undefined;
 
   return (
     <main>
-      <Intro signIn={signedOut} />
-      {settings.isOwner && <AddLink onAdd={add} onPasteText={() => pasteText(null)} />}
-      {settings.isOwner ? (
-        <ul className="cards" aria-label="Queue">
+      <Intro>
+        {demo && <VisitorLinks />}
+        {!demo && connection === "signed-out" && <a href="/owner/login">Sign in</a>}
+      </Intro>
+      <AddLink onAdd={add} onAddFile={(file) => library.addFile(file)} onPasteText={() => pasteText(null)} />
+      {demo && <p className="demo-note">This is a demo to try out. Playback is simulated, and nothing is saved.</p>}
+      <ul className="cards" aria-label="Queue">
           {items.map((item, i) => (
             <QueueCard
               key={item.id}
@@ -103,9 +123,7 @@ function Home({ library, player }: Core) {
             />
           ))}
         </ul>
-      ) : (
-        <SharedLinks library={library} />
-      )}
+      {demo && <GetYourOwn />}
 
       {choosing?.state === "choosing" && (
         <EpisodePicker
@@ -127,24 +145,6 @@ function Home({ library, player }: Core) {
         />
       )}
     </main>
-  );
-}
-
-/** What visitors see: the owner's links, each opening at its own site. */
-function SharedLinks({ library }: { library: Library }) {
-  return (
-    <ul className="cards" aria-label="Links">
-      {library.shared.map(({ id, title, source, link, type }) => (
-        <Card key={id} title={title} caption={[kindOf({ type }).replace(", read aloud", ""), source].join(" · ")}>
-          <div className="card-foot">
-            <Wave moving={false} />
-            <a className="round" href={link} target="_blank" rel="noreferrer" aria-label={`Open ${title}`}>
-              <OpenIcon />
-            </a>
-          </div>
-        </Card>
-      ))}
-    </ul>
   );
 }
 

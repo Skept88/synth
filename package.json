@@ -9,6 +9,7 @@
     "idb": "8.0.4",
     "kokoro-js": "1.2.1",
     "next": "16.5.3",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -22,7 +23,7 @@
     "wrangler": "4.177.0"
   },
   "scripts": {
-    "build": "node scripts/copy-voice-runtime.mjs && next build && node scripts/build-service-worker.mjs",
+    "build": "node scripts/copy-runtimes.mjs && next build && node scripts/build-service-worker.mjs",
     "start": "node scripts/run-local.mjs",
     "typecheck": "wrangler types worker/runtime.d.ts --include-env=false > /dev/null && next typegen && tsc -p . && tsc -p worker",
     "test": "vitest run",

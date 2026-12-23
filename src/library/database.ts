@@ -24,6 +24,8 @@ interface Schema extends DBSchema {
   settings: { key: string; value: Partial<Settings> };
   /** Changes the server hasn't confirmed yet. */
   outbox: { key: string; value: ListChange };
+  /** Files the owner added from this device, by item id. */
+  files: { key: string; value: Blob };
 }
 
 const connect = () =>
@@ -33,6 +35,7 @@ const connect = () =>
       db.createObjectStore("progress");
       db.createObjectStore("settings");
       db.createObjectStore("outbox", { keyPath: "id" });
+      db.createObjectStore("files");
     },
   });
 

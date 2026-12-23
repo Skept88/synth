@@ -1,8 +1,9 @@
-import type { Episode, ListChange, Playable, PublicLink } from "../../shared/types";
+import type { Episode, ListChange, Playable } from "../../shared/types";
 import { Observable } from "../lib/observable";
 import { type Database, database, type Progress, type Settings } from "./database";
-import { inOrder, isReady, orderAfterMove, type QueueItem, titleFromText } from "./items";
-import { publicLinks, readLink, ServerProblem, syncList } from "./server";
+import { inOrder, isAudioFile, isPdf, isReady, orderAfterMove, type QueueItem, type ReadyItem, titleFromFileName, titleFromText } from "./items";
+import { PdfProblem, readPdf } from "../pdf/read-pdf";
+import { type Server, ServerProblem, server } from "./server";
 
 export type Connection =
   /** Not known yet. */
@@ -16,15 +17,23 @@ export class Library extends Observable {
   loaded = false;
   connection: Connection = "checking";
   settings: Settings = { currentId: null, rate: 1, isOwner: false, revision: 0 };
-  /** The owner's links, for visitors, when the owner shares them. */
-  shared: PublicLink[] = [];
 
   #items = new Map<string, QueueItem>();
   #progress = new Map<string, Progress>();
+  /** Kept ready, because playing has to begin during the tap itself. These only point at the stored files. */
+  #files = new Map<string, Blob>();
+  #fileUrls = new Map<string, string>();
   #sorted: QueueItem[] = [];
   #db!: Database;
   #syncing: Promise<void> | null = null;
   #syncAgain = false;
+
+  constructor(
+    private readonly source: Server = server,
+    private readonly openDatabase: () => Promise<Database> = database,
+  ) {
+    super();
+  }
 
   get items(): QueueItem[] {
     return this.#sorted;
@@ -34,24 +43,25 @@ export class Library extends Observable {
   progressOf = (id: string): Progress => this.#progress.get(id) ?? {};
 
   async load() {
-    this.#db = await database();
-    const [items, progressKeys, progress, settings] = await Promise.all([
+    this.#db = await this.openDatabase();
+    const [items, progressKeys, progress, settings, fileKeys, files] = await Promise.all([
       this.#db.getAll("items"),
       this.#db.getAllKeys("progress"),
       this.#db.getAll("progress"),
       this.#db.get("settings", "settings"),
+      this.#db.getAllKeys("files"),
+      this.#db.getAll("files"),
     ]);
     this.settings = { ...this.settings, ...settings };
     this.#items = new Map(items.map((item) => [item.id, item]));
     this.#progress = new Map(progress.map((value, i) => [progressKeys[i], value]));
+    this.#files = new Map(files.map((file, i) => [fileKeys[i], file]));
     this.loaded = true;
     this.#refresh();
 
     addEventListener("online", () => void this.sync());
     document.addEventListener("visibilitychange", () => !document.hidden && void this.sync());
     await this.sync();
-    if (!this.settings.isOwner) this.shared = await publicLinks().catch(() => []);
-    this.changed();
     // Links whose reading was cut off when the app closed.
     for (const item of items) if (item.state === "loading") void this.#read(item);
   }
@@ -61,6 +71,39 @@ export class Library extends Observable {
     this.#put(item);
     void this.#read(item);
     return item.id;
+  }
+
+  /** Adds a file from this device. Answers false when it is of a kind that can't be played. */
+  async addFile(file: File): Promise<boolean> {
+    if (isPdf(file)) {
+      void this.#readPdf(file);
+      return true;
+    }
+    if (!isAudioFile(file)) return false;
+    // Asks the browser not to clear the app's storage when space runs low.
+    void navigator.storage?.persist?.();
+    const entry = this.#newEntry();
+    await this.#db.put("files", file, entry.id);
+    this.#files.set(entry.id, file);
+    const media: Playable = {
+      type: "audio",
+      title: titleFromFileName(file.name),
+      source: "On this device",
+      length: null,
+      audioUrl: "",
+      episode: false,
+    };
+    this.#put({ ...entry, link: null, onDevice: true, state: "ready", media });
+    return true;
+  }
+
+  /** The item's media, with an address for its file if it was added from this device. */
+  playable({ id, media, onDevice }: ReadyItem): Playable {
+    const file = this.#files.get(id);
+    if (!onDevice || !file || media.type !== "audio") return media;
+    const audioUrl = this.#fileUrls.get(id) ?? URL.createObjectURL(file);
+    this.#fileUrls.set(id, audioUrl);
+    return { ...media, audioUrl };
   }
 
   /** Adds pasted text, in place of the card it was pasted for if there is one. */
@@ -101,7 +144,7 @@ export class Library extends Observable {
     const item = this.get(id);
     if (!item) return;
     this.#forget(id);
-    if (isReady(item)) this.#share({ id, updatedAt: Date.now(), removed: true });
+    if (isReady(item) && !item.onDevice) this.#share({ id, updatedAt: Date.now(), removed: true });
     this.#refresh();
   }
 
@@ -136,7 +179,7 @@ export class Library extends Observable {
   async #exchange() {
     try {
       const sent = await this.#db.getAll("outbox");
-      const { revision, changes } = await syncList({ since: this.settings.revision, changes: sent });
+      const { revision, changes } = await this.source.syncList({ since: this.settings.revision, changes: sent });
       for (const change of sent) {
         const waiting = await this.#db.get("outbox", change.id);
         if (waiting?.updatedAt === change.updatedAt) await this.#db.delete("outbox", change.id);
@@ -165,7 +208,7 @@ export class Library extends Observable {
     const { id, link } = item;
     let next: QueueItem;
     try {
-      const result = await readLink(link ?? "");
+      const result = await this.source.readLink(link ?? "");
       if (result.type === "error") next = { ...item, state: "failed", failure: { code: result.code, message: result.message } };
       else if (result.type === "feed") next = { ...item, state: "choosing", feed: result };
       else next = { ...item, state: "ready", media: result };
@@ -186,6 +229,24 @@ export class Library extends Observable {
     this.#put({ ...next, order: current.order, updatedAt: Date.now() });
   }
 
+  /** Keeps the PDF's text, not the file. */
+  async #readPdf(file: File) {
+    const fileName = titleFromFileName(file.name);
+    const item: QueueItem = { ...this.#newEntry(), link: null, onDevice: true, fileName, state: "loading" };
+    // Not stored yet: if the app closes now, the file is out of reach.
+    this.#items.set(item.id, item);
+    this.#refresh();
+    let next: QueueItem;
+    try {
+      next = { ...item, state: "ready", media: await readPdf(file, fileName) };
+    } catch (error) {
+      if (!(error instanceof PdfProblem)) throw error;
+      next = { ...item, state: "failed", failure: { code: "bad-file", message: error.message } };
+    }
+    const current = this.get(item.id);
+    if (current?.state === "loading") this.#put({ ...next, order: current.order, updatedAt: Date.now() });
+  }
+
   #newEntry() {
     const last = this.#sorted[this.#sorted.length - 1];
     return { id: crypto.randomUUID(), order: (last?.order ?? 0) + 1, updatedAt: Date.now() };
@@ -194,7 +255,7 @@ export class Library extends Observable {
   #put(item: QueueItem) {
     this.#items.set(item.id, item);
     void this.#db.put("items", item);
-    if (isReady(item)) {
+    if (isReady(item) && !item.onDevice) {
       const { id, order, updatedAt, link, media } = item;
       this.#share({ id, order, updatedAt, link, media });
     }
@@ -206,6 +267,10 @@ export class Library extends Observable {
     this.#progress.delete(id);
     void this.#db.delete("items", id);
     void this.#db.delete("progress", id);
+    void this.#db.delete("files", id);
+    URL.revokeObjectURL(this.#fileUrls.get(id) ?? "");
+    this.#fileUrls.delete(id);
+    this.#files.delete(id);
   }
 
   #share(change: ListChange) {

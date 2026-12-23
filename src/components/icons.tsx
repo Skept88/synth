@@ -10,7 +10,6 @@ const icon = (path: string, size = 20) =>
 export const EarlierIcon = icon("M12 19V5M6 11l6-6 6 6", 18);
 export const LaterIcon = icon("M12 5v14M6 13l6 6 6-6", 18);
 export const RemoveIcon = icon("M6 6l12 12M18 6L6 18", 18);
-export const OpenIcon = icon("M8 16L16 8M9 8h7v7");
 
 export function PlayIcon() {
   return (

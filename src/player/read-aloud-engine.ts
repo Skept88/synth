@@ -17,6 +17,10 @@ export class ReadAloudEngine extends Engine {
   #speech: SpeakerContext;
   #at: { sentence: number; offset: number };
   #disposed = false;
+  /** Without a graphics chip the natural voice is several times slower than speech, so it is only a last resort. */
+  #hasSystemVoice = false;
+  /** Set until it is known what this device can do. Playing normally begins during the tap itself. */
+  #checking: Promise<void> | null;
 
   constructor(article: Article, { audio, startAt, rate, ...events }: EngineContext) {
     super(events, startAt);
@@ -25,11 +29,19 @@ export class ReadAloudEngine extends Engine {
     this.#at = { sentence: Math.min(startAt?.sentence ?? 0, sentences.length - 1), offset: 0 };
     this.#speech = { sentences, lang, rate, timeline: new Timeline(sentences), events: this.#speakerEvents() };
     this.status = { ...this.status, ...this.#clock() };
+    this.#checking = Promise.all([findSystemVoice(lang), naturalVoice.checkDevice()]).then(([voice]) => {
+      this.#hasSystemVoice = voice !== null;
+      this.#checking = null;
+    });
   }
 
   play() {
-    this.#speaker ??= this.#chooseSpeaker();
     this.update({ phase: "preparing", problem: null, waitingFor: this.status.waitingFor ?? this.#preparing() });
+    if (this.#checking) {
+      void this.#checking.then(() => !this.#disposed && this.status.phase === "preparing" && this.play());
+      return;
+    }
+    this.#speaker ??= this.#chooseSpeaker();
     this.#speaker.playFrom(this.#at.sentence, this.#at.offset);
   }
 
@@ -70,7 +82,8 @@ export class ReadAloudEngine extends Engine {
   }
 
   #chooseSpeaker(): Speaker {
-    if (NATURAL_VOICE_LANGUAGES.includes(this.#speech.lang) && naturalVoice.usable) {
+    const speaksLanguage = NATURAL_VOICE_LANGUAGES.includes(this.#speech.lang);
+    if (speaksLanguage && naturalVoice.usable && (naturalVoice.hasGpu || !this.#hasSystemVoice)) {
       naturalVoice.onDownload = this.#showDownload;
       const speaker = new NaturalSpeaker(this.#audio, this.#speech);
       speaker.setRate(this.#speech.rate);

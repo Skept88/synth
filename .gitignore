@@ -4,6 +4,7 @@ next-env.d.ts
 *.tsbuildinfo
 test-results/
 public/ort/
+public/pdf-cmaps/
 .vercel
 .env*
 worker/runtime.d.ts

@@ -144,6 +144,8 @@ export class YouTubeEngine extends Engine {
       this.#wanted = false;
       this.update({ phase: "paused", waitingFor: null });
     } else if (state === State.buffering && this.#wanted) {
+      // It has started, however slow the connection is.
+      clearTimeout(this.#startTimer);
       this.update({ phase: "preparing", waitingFor: { label: "Loading video", done: null, canSkip: false } });
     } else if (state === State.ended) {
       this.#wanted = false;

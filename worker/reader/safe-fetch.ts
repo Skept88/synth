@@ -62,6 +62,7 @@ export async function safeFetch(link: string | URL, options: SafeFetchOptions): 
   } catch (error) {
     if (error instanceof ReadError) throw error;
     if (signal.aborted) throw new ReadError("timeout", "That site took too long to answer.");
+    console.warn(`Fetching ${url.origin} failed`, error);
     throw new ReadError("unreachable", "That site couldn’t be reached. Check the link and try again.");
   }
   throw new ReadError("unreachable", "That link keeps redirecting and never arrives anywhere.");

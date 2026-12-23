@@ -11,7 +11,7 @@ const files = [];
 for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
   const path = join(entry.parentPath, entry.name);
   const url = `/${path.slice(out.length)}`;
-  if (!entry.isFile() || /^\/(sw\.js|_headers|ort\/|404)|\.(txt|map)$/.test(url)) continue;
+  if (!entry.isFile() || /^\/(sw\.js|_headers|ort\/|pdf-cmaps\/|404)|\.(txt|map)$/.test(url)) continue;
   if ((await stat(path)).size <= MAX_BYTES) files.push(url === "/index.html" ? "/" : url);
 }
 files.sort();

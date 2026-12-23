@@ -30,7 +30,11 @@ self.addEventListener("fetch", (event) => {
     // The newest version when online, the kept one otherwise.
     event.respondWith(fetch(request).catch(async () => (await caches.match("/")) ?? Response.error()));
   } else if (url.pathname.startsWith("/ort/") || url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(fromCacheFirst(request));
+    const response = fromCacheFirst(request);
+    // Next.js passes a worker its settings after a "#" in its address. A worker takes its address from the
+    // response, which has lost that part, unless the response is a fresh copy with no address of its own.
+    const isWorker = request.destination === "worker";
+    event.respondWith(isWorker ? response.then((found) => new Response(found.body, found)) : response);
   } else {
     event.respondWith(fetch(request).catch(async () => (await caches.match(request)) ?? Response.error()));
   }

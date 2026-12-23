@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { ReadError } from "../shared/errors";
-import type { ListChange, PublicLink, ReadFailure, ReadResult, SyncRequest, SyncResponse } from "../shared/types";
+import type { ListChange, ReadFailure, ReadResult, SyncRequest, SyncResponse } from "../shared/types";
 import type { Env } from "./env";
 import { readLink } from "./reader/read-link";
 
@@ -48,16 +48,5 @@ export class SynthStore extends DurableObject<Env> {
       revision: Math.max(since, ...rows.map((row) => Number(row.revision))),
       changes: rows.map((row) => JSON.parse(String(row.data)) as ListChange),
     };
-  }
-
-  /** The list as visitors may see it. Pasted text has no link and stays private. */
-  async publicLinks(): Promise<PublicLink[]> {
-    return this.ctx.storage.sql
-      .exec("SELECT data FROM items")
-      .toArray()
-      .map((row) => JSON.parse(String(row.data)) as ListChange)
-      .flatMap((item) => ("removed" in item || !item.link ? [] : [{ ...item, link: item.link }]))
-      .sort((a, b) => a.order - b.order)
-      .map(({ id, link, media }) => ({ id, link, title: media.title, source: media.source, type: media.type }));
   }
 }

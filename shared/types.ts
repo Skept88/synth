@@ -86,12 +86,3 @@ export interface SyncResponse {
   revision: number;
   changes: ListChange[];
 }
-
-/** What visitors may see of the list. */
-export interface PublicLink {
-  id: string;
-  title: string;
-  source: string;
-  link: string;
-  type: Playable["type"];
-}

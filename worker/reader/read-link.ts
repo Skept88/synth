@@ -112,7 +112,10 @@ async function readWeb(link: string, fetcher: Fetcher): Promise<ReadResult> {
     return { type: "audio", title: fileTitle(url), source: siteName(url), length: null, audioUrl: link, episode: false };
   }
   if (response.body.length === 0) {
-    const what = contentType.includes("pdf") ? "a PDF" : contentType.startsWith("video/") ? "a video file" : "a file";
+    if (contentType.includes("pdf")) {
+      throw new ReadError("unsupported", "This link is a PDF. Download it, then add the file with “choose a PDF” under the link box.");
+    }
+    const what = contentType.startsWith("video/") ? "a video file" : "a file";
     throw new ReadError("unsupported", `This link is ${what}, and only web pages, audio and podcasts can be read.`);
   }
 

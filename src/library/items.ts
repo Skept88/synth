@@ -6,6 +6,10 @@ interface Base {
   updatedAt: number;
   /** The link it came from, or null for pasted text. */
   link: string | null;
+  /** Added from this device's own files. Its file is kept here only, so the entry isn't shared. */
+  onDevice?: true;
+  /** What to call a file that isn't read yet or can't be read. */
+  fileName?: string;
 }
 
 /** An entry of the queue. Only entries with media are shared between devices. */
@@ -15,7 +19,7 @@ export type QueueItem = Base &
     | { state: "ready"; media: Playable }
     /** A podcast whose episode hasn't been picked yet. */
     | { state: "choosing"; feed: Feed }
-    | { state: "failed"; failure: Pick<ReadFailure, "message"> & { code: ReadFailure["code"] | "offline" | "signed-out" } }
+    | { state: "failed"; failure: Pick<ReadFailure, "message"> & { code: ReadFailure["code"] | "offline" | "signed-out" | "bad-file" } }
   );
 
 export type ReadyItem = Extract<QueueItem, { state: "ready" }>;
@@ -39,7 +43,19 @@ export function nextReady(sorted: QueueItem[], id: string): ReadyItem | null {
   return sorted.slice(from + 1).find(isReady) ?? null;
 }
 
-/** Splits pasted text into a title, from its first line, and the text to read. */
+const AUDIO_FILE = /\.(mp3|m4a|m4b|aac|ogg|oga|opus|wav|flac)$/i;
+
+export const isAudioFile = ({ name, type }: { name: string; type: string }) => type.startsWith("audio/") || AUDIO_FILE.test(name);
+
+export const isPdf = ({ name, type }: { name: string; type: string }) => type === "application/pdf" || /\.pdf$/i.test(name);
+
+/** "my_first-talk.mp3" becomes "My first talk". */
+export function titleFromFileName(name: string): string {
+  const title = name.replace(/\.\w{2,5}$/, "").replace(/[_\s-]+/g, " ").trim();
+  return title ? title[0].toUpperCase() + title.slice(1) : name;
+}
+
+/** Pasted text is titled from its first line. */
 export function titleFromText(text: string): string {
   const firstLine = text.trim().split("\n", 1)[0].trim();
   if (firstLine.length <= 120) return firstLine;

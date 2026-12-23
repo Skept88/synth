@@ -1,0 +1,31 @@
+{
+  "name": "synth",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "defuddle": "0.19.13",
+    "fast-xml-parser": "5.12.1",
+    "idb": "8.0.4",
+    "kokoro-js": "1.2.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "build": "node scripts/copy-voice-runtime.mjs && next build && node scripts/build-service-worker.mjs",
+    "start": "node scripts/run-local.mjs",
+    "typecheck": "wrangler types worker/runtime.d.ts --include-env=false > /dev/null && next typegen && tsc -p . && tsc -p worker",
+    "test": "vitest run",
+    "deploy": "npm run build && wrangler deploy"
+  }
+}
